@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MKU Result Page</title>
+  <style>
+    :root {
+      --accent: #003366;
+      --muted: #666;
+      --card-bg: #f9f9f9;
+      --gap: 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      color: #111;
+      background: #fff;
+      display: flex;
+      min-height: 100vh;
+      align-items: flex-start;
+      justify-content: center;
+      gap: var(--gap);
+    }
+    .container {
+      max-width: 920px;
+      width: 100%;
+      display: flex;
+      gap: var(--gap);
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    .sidebar {
+      flex: 0 0 220px;
+      border-right: 1px solid #e0e0e0;
+      padding-right: 16px;
+      text-align: center;
+    }
+    .logo {
+      width: 110px;
+      height: auto;
+      display: block;
+      margin: 6px auto 12px;
+    }
+    .sidebar h3 {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.2;
+      margin: 0;
+    }
+    .main {
+      flex: 1 1 auto;
+      padding-left: 16px;
+    }
+    h1 {
+      font-size: 20px;
+      color: var(--accent);
+      margin: 0 0 12px 0;
+    }
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: 6px;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.02) inset;
+    }
+    label {
+      flex: 0 0 100%;
+      font-weight: 600;
+      color: #222;
+      font-size: 14px;
+    }
+    .field-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      align-items: center;
+    }
+    input[type="text"] {
+      flex: 1 1 auto;
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid #cfcfcf;
+      border-radius: 4px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,51,102,0.06);
+    }
+    button[type="submit"] {
+      padding: 10px 14px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button[type="submit"]:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .result {
+      margin-top: 12px;
+      min-height: 54px;
+    }
+    .status {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .error {
+      color: #a70000;
+    }
+    @media (max-width: 720px) {
+      .container { padding: 12px; }
+      .sidebar { display: none; } /* hide sidebar on small screens */
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="main">
+    <aside class="sidebar" aria-label="University info">
+      <img src="mku_logo.jpg" alt="MKU logo" class="logo">
+      <h3>BSC Information Technology (CBCS)<br>Semester - November 2025</h3>
+    </aside>
+
+    <section class="main" aria-live="polite">
+      <h1>Check Your Result</h1>
+
+      <form id="resultForm" novalidate>
+        <label for="reg_no">Register No.</label>
+
+        <div class="field-row">
+          <input
+            id="reg_no"
+            name="reg_no"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Enter your register number"
+            aria-describedby="regHelp"
+            maxlength="12"
+            pattern="^[A-Za-z0-9-]+$"
+            required
+          >
+          <button type="submit" id="submitBtn">Enter</button>
+        </div>
+
+        <div id="regHelp" class="status">Example format: 12345 or ABC-2025-001</div>
+      </form>
+
+      <div id="result" class="result" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <script>
+    (function() {
+      const form = document.getElementById('resultForm');
+      const input = document.getElementById('reg_no');
+      const resultEl = document.getElementById('result');
+      const submitBtn = document.getElementById('submitBtn');
+
+      function sanitizeForDisplay(text) {
+        // Very small client-side sanitization to avoid accidental HTML injection in the display area.
+        return text.replace(/[&<>"']/g, function (m) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+      }
+
+      async function fetchResult(regNo) {
+        // Replace this URL with your real backend endpoint.
+        const url = '/api/results?reg_no=' + encodeURIComponent(regNo);
+        const res = await fetch(url, { method: 'GET', credentials: 'same-origin' });
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(txt || res.statusText || 'Failed to fetch result');
+        }
+        return res.json();
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        resultEl.innerHTML = '';
+        resultEl.classList.remove('error');
+
+        const regNo = input.value.trim();
+        if (!regNo) {
+          resultEl.textContent = 'Please enter your register number.';
+          resultEl.classList.add('error');
+          input.focus();
+          return;
+        }
+        // optional client-side pattern test
+        if (!new RegExp(input.pattern).test(regNo)) {
+          resultEl.textContent = 'Invalid register number format.';
+          resultEl.classList.add('error');
+          input.focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Checking...';
+
+        try {
+          const data = await fetchResult(regNo);
+          // Expected shape from server: { found: boolean, name, reg_no, marks: [...], message }
+          if (data && data.found) {
+            // Build a simple results summary
+            const name = sanitizeForDisplay(data.name || '');
+            const reg = sanitizeForDisplay(data.reg_no || regNo);
+            let html = '<strong>Student:</strong> ' + name + ' &nbsp; <strong>Reg:</strong> ' + reg + '<br>';
+            if (Array.isArray(data.marks) && data.marks.length) {
+              html += '<ul>';
+              for (const row of data.marks) {
+                // Expect rows like { subject: 'X', grade: 'Y' }
+                const subj = sanitizeForDisplay(String(row.subject || ''));
+                const grade = sanitizeForDisplay(String(row.grade || ''));
+                html += '<li>' + subj + ': ' + grade + '</li>';
+              }
+              html += '</ul>';
+            } else if (data.message) {
+              html += sanitizeForDisplay(String(data.message));
+            } else {
+              html += 'No detailed marks available.';
+            }
+            resultEl.innerHTML = html;
+          } else {
+            const msg = data && data.message ? sanitizeForDisplay(data.message) : 'Result not found.';
+            resultEl.textContent = msg;
+            resultEl.classList.add('error');
+          }
+        } catch (err) {
+          console.error(err);
+          resultEl.textContent = 'Error fetching result. Please try again later.';
+          resultEl.classList.add('error');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Enter';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
